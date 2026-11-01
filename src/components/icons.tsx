@@ -56,3 +56,17 @@ export function CopyIcon({ className = "w-4 h-4" }: IconProps) {
     </svg>
   );
 }
+
+export function PencilIcon({ className = "w-4 h-4" }: IconProps) {
+  return (
+    <svg viewBox="0 0 20 20" fill="none" className={className}>
+      <path
+        d="M13.5 4.5l2 2M4 16l.7-3.1L14 3.6a1.4 1.4 0 0 1 2 0l.4.4a1.4 1.4 0 0 1 0 2l-9.3 9.3L4 16Z"
+        stroke="currentColor"
+        strokeWidth="1.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}

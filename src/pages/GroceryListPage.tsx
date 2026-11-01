@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import type { GroceryListEntry } from "@/api/types";
+import type { GroceryListEntry, GroceryTrip } from "@/api/types";
 import {
   useCompleteTrip,
   useCreateGroceryEntry,
@@ -12,6 +12,7 @@ import {
   useItemSearch,
   useTrips,
   useUpdateGroceryEntry,
+  useUpdateTrip,
 } from "@/api/hooks";
 import { toIsoDate } from "@/lib/dates";
 import { useEscapeToClose } from "@/lib/useEscapeToClose";
@@ -19,7 +20,7 @@ import { usdaFoodToPrefill, type ItemFormPrefill } from "@/lib/itemPrefill";
 import { ItemEditDialog } from "@/components/ItemEditDialog";
 import { UsdaSearchPanel } from "@/components/UsdaSearchPanel";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { CheckIcon, PlusIcon } from "@/components/icons";
+import { CheckIcon, PencilIcon, PlusIcon } from "@/components/icons";
 
 const ANY_STORE = "__any__";
 
@@ -266,17 +267,18 @@ function EntryCard({ entry, tinted = false, onDragStart, onDelete }: {
   );
 }
 
-function NewTripDialog({ stores, isPending, error, onCreate, onClose }: {
+function TripDialog({ trip, stores, isPending, error, onSubmit, onClose }: {
+  trip?: GroceryTrip;
   stores: { id: number; name: string }[];
   isPending: boolean;
   error: string | null;
-  onCreate: (trip: { date: string; label: string | null; store_id: number | null }) => void;
+  onSubmit: (trip: { date: string; label: string | null; store_id: number | null }) => void;
   onClose: () => void;
 }) {
   useEscapeToClose(onClose);
-  const [date, setDate] = useState(() => toIsoDate(new Date()));
-  const [label, setLabel] = useState("");
-  const [storeId, setStoreId] = useState<string>(ANY_STORE);
+  const [date, setDate] = useState(() => trip?.date ?? toIsoDate(new Date()));
+  const [label, setLabel] = useState(trip?.label ?? "");
+  const [storeId, setStoreId] = useState<string>(trip?.store_id != null ? String(trip.store_id) : ANY_STORE);
   const inputClass = "w-full border border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 rounded-lg px-2 py-1.5 text-sm mb-2";
 
   return (
@@ -288,10 +290,10 @@ function NewTripDialog({ stores, isPending, error, onCreate, onClose }: {
           onSubmit={(e) => {
             e.preventDefault();
             if (!date || isPending) return;
-            onCreate({ date, label: label.trim() || null, store_id: storeId === ANY_STORE ? null : Number(storeId) });
+            onSubmit({ date, label: label.trim() || null, store_id: storeId === ANY_STORE ? null : Number(storeId) });
           }}
         >
-          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-3">New trip</h2>
+          <h2 className="text-base font-semibold text-gray-800 dark:text-gray-100 mb-3">{trip ? "Edit trip" : "New trip"}</h2>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={inputClass} />
           <input
             type="text"
@@ -323,7 +325,7 @@ function NewTripDialog({ stores, isPending, error, onCreate, onClose }: {
               disabled={isPending}
               className="flex-1 text-sm py-2 rounded-lg text-white bg-blue-500 hover:bg-blue-600 disabled:opacity-40"
             >
-              {isPending ? "..." : "Add trip"}
+              {isPending ? "..." : trip ? "Save" : "Add trip"}
             </button>
           </div>
         </form>
@@ -358,10 +360,12 @@ export function GroceryListPage() {
   const deleteEntry = useDeleteGroceryEntry();
   const createTrip = useCreateTrip();
   const deleteTrip = useDeleteTrip();
+  const updateTrip = useUpdateTrip();
   const completeTrip = useCompleteTrip();
 
   const [draggedEntryId, setDraggedEntryId] = useState<number | null>(null);
   const [showNewTrip, setShowNewTrip] = useState(false);
+  const [editingTrip, setEditingTrip] = useState<GroceryTrip | null>(null);
   const [dropError, setDropError] = useState<string | null>(null);
   const [completingTripId, setCompletingTripId] = useState<number | null>(null);
 
@@ -476,7 +480,20 @@ export function GroceryListPage() {
                   >
                     <div className="flex items-start justify-between mb-2 shrink-0">
                       <div>
-                        <div className="text-sm font-semibold text-gray-800 dark:text-gray-100">{trip.label || trip.date}</div>
+                        <div className="flex items-center gap-1 text-sm font-semibold text-gray-800 dark:text-gray-100">
+                          {trip.label || trip.date}
+                          <button
+                            onClick={() => {
+                              updateTrip.reset();
+                              setEditingTrip(trip);
+                            }}
+                            className="p-0.5 rounded text-gray-300 dark:text-gray-500 hover:text-blue-500 dark:hover:text-blue-400"
+                            aria-label="Edit trip"
+                            title="Edit date, label or store"
+                          >
+                            <PencilIcon className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
                         <div className="text-xs text-gray-400 dark:text-gray-400">
                           {trip.label && `${trip.date} - `}
                           {trip.store?.name ?? "Any store"}
@@ -537,12 +554,26 @@ export function GroceryListPage() {
       )}
 
       {showNewTrip && (
-        <NewTripDialog
+        <TripDialog
           stores={storesQuery.data ?? []}
           isPending={createTrip.isPending}
           error={createTrip.isError ? (createTrip.error as Error).message : null}
           onClose={() => setShowNewTrip(false)}
-          onCreate={(trip) => createTrip.mutate(trip, { onSuccess: () => setShowNewTrip(false) })}
+          onSubmit={(trip) => createTrip.mutate(trip, { onSuccess: () => setShowNewTrip(false) })}
+        />
+      )}
+
+      {editingTrip && (
+        <TripDialog
+          key={editingTrip.id}
+          trip={editingTrip}
+          stores={storesQuery.data ?? []}
+          isPending={updateTrip.isPending}
+          error={updateTrip.isError ? (updateTrip.error as Error).message : null}
+          onClose={() => setEditingTrip(null)}
+          onSubmit={(patch) =>
+            updateTrip.mutate({ tripId: editingTrip.id, ...patch }, { onSuccess: () => setEditingTrip(null) })
+          }
         />
       )}
     </div>

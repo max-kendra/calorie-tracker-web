@@ -333,6 +333,17 @@ export function useCreateTrip() {
   });
 }
 
+export function useUpdateTrip() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ tripId, ...payload }: { tripId: number; date?: string; label?: string | null; store_id?: number | null }) =>
+      api.patch<GroceryTrip>(`/grocery-lists/trips/${tripId}`, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["grocery-trips"] });
+    },
+  });
+}
+
 export function useDeleteTrip() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -744,5 +755,11 @@ export function useUsdaSearch(query: string | null, kind: UsdaSearchKind) {
     retry: false,
     refetchOnWindowFocus: false,
     staleTime: 60 * 60 * 1000,
+  });
+}
+export function useExportData() {
+  return useMutation({
+    mutationFn: ({ from, to }: { from: string; to: string }) =>
+      api.get<unknown>(`/export?from=${from}&to=${to}`),
   });
 }

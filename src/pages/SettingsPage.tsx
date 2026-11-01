@@ -5,6 +5,7 @@ import { useProfile, useUpdateProfile, useUploadItemPhoto, useWeightHistory } fr
 import { getFirstDayOfWeekOverride, setFirstDayOfWeekOverride } from "@/lib/locale";
 import { parseDecimal } from "@/lib/format";
 import { WeightChart } from "@/components/WeightChart";
+import { ExportDataDialog } from "@/components/ExportDataDialog";
 
 const AUTO_SENTINEL = "auto";
 
@@ -28,6 +29,7 @@ export function SettingsPage() {
   const weightHistoryQuery = useWeightHistory();
   const uploadPhoto = useUploadItemPhoto();
   const photoFileInputRef = useRef<HTMLInputElement>(null);
+  const [showExport, setShowExport] = useState(false);
 
   const [name, setName] = useState("");
   const [profilePicPath, setProfilePicPath] = useState<string | null>(null);
@@ -251,6 +253,20 @@ export function SettingsPage() {
           </div>
 
           <div className={cardClass}>
+            <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-1">Export data</h2>
+            <p className="text-xs text-gray-400 dark:text-gray-400 mb-3">
+              Pick a date range and copy or download your logs, goals and weight as JSON, e.g. to paste into a chat
+              for a weekly summary.
+            </p>
+            <button
+              onClick={() => setShowExport(true)}
+              className="w-full border border-gray-200 dark:border-gray-600 rounded-lg py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+            >
+              Export data...
+            </button>
+          </div>
+
+          <div className={cardClass}>
             <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">Preferences</h2>
             <label className={labelClass}>First day of the week</label>
             <select value={firstDaySetting} onChange={(e) => handleFirstDayChange(e.target.value)} className={inputClass}>
@@ -262,6 +278,7 @@ export function SettingsPage() {
           </div>
         </div>
       </div>
+      {showExport && <ExportDataDialog onClose={() => setShowExport(false)} />}
     </div>
   );
 }
