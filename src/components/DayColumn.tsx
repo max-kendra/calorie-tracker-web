@@ -21,6 +21,7 @@ interface DayColumnProps {
   onAddItem: (date: string, mealType: MealType) => void;
   draggable?: boolean;
   onCopyTo?: (payload: DragPayload) => void;
+  onDeleteMeal?: (logs: Log[]) => void;
 }
 
 export function DayColumn({
@@ -35,6 +36,7 @@ export function DayColumn({
   onAddItem,
   draggable = false,
   onCopyTo,
+  onDeleteMeal,
 }: DayColumnProps) {
   const allLogs = MEAL_TYPES.flatMap((meal) => logsByMeal[meal]);
   const dayTotals = sumTotals(allLogs);
@@ -127,6 +129,7 @@ export function DayColumn({
               onAddItem={onAddItem}
               draggable={draggable}
               onCopyTo={onCopyTo}
+              onDeleteMeal={onDeleteMeal}
             />
           );
         })}

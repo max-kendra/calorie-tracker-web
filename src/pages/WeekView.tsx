@@ -12,7 +12,7 @@ import {
 } from "@dnd-kit/core";
 import { useSearchParams } from "react-router-dom";
 import type { Log, MealType } from "@/api/types";
-import { useCopyLogs, useCreateGroceryEntry, useDeleteLog, useGoalsList, useLogsRange } from "@/api/hooks";
+import { useCopyLogs, useCreateGroceryEntry, useDeleteLog, useDeleteLogs, useGoalsList, useLogsRange } from "@/api/hooks";
 import { addDays, formatWeekRangeLabel, fromIsoDate, isoWeekNumber, startOfWeek, toIsoDate, weekDates } from "@/lib/dates";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { resolveGoalForDate, sumGoalTargetsForWeek } from "@/lib/goals";
@@ -135,6 +135,7 @@ export function WeekView() {
   // rather than the whole week assuming a single shared one.
   const goalsQuery = useGoalsList();
   const deleteLog = useDeleteLog();
+  const deleteLogs = useDeleteLogs();
   const createGroceryEntry = useCreateGroceryEntry();
   const copyLogs = useCopyLogs();
 
@@ -301,6 +302,7 @@ export function WeekView() {
             onAddItem={(d, mealType) => setAddingTo({ date: d, mealType })}
             draggable
             onCopyTo={(payload) => setCopyDialog({ payload })}
+            onDeleteMeal={(logs) => deleteLogs.mutate(logs.map((l) => l.id))}
           />
         ))}
       </div>
@@ -320,6 +322,15 @@ export function WeekView() {
           onClose={() => setCopyDialog(null)}
           onDone={() => setSelectedIds(new Set())}
         />
+      )}
+
+      {copyLogs.isError && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[90] flex items-center gap-3 rounded-lg bg-red-600 text-white shadow-xl px-4 py-2.5 text-sm max-w-[90vw]">
+          <span className="truncate">Couldn't copy or move: {(copyLogs.error as Error).message}</span>
+          <button onClick={() => copyLogs.reset()} className="underline shrink-0">
+            Dismiss
+          </button>
+        </div>
       )}
 
       {selecting && selectedLogs.length > 0 && (

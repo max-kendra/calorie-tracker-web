@@ -67,6 +67,17 @@ export function useUpdateLog() {
   });
 }
 
+export function useDeleteLogs() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (logIds: number[]) => Promise.all(logIds.map((id) => api.delete<void>(`/logs/${id}`))),
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: ["logs"] });
+      queryClient.invalidateQueries({ queryKey: ["daily-summary"] });
+    },
+  });
+}
+
 export function useDeleteLog() {
   const queryClient = useQueryClient();
   return useMutation({

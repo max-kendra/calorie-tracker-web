@@ -1,7 +1,7 @@
 import { useContext } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
 import type { Log, MealType } from "@/api/types";
-import { CheckIcon, CopyIcon } from "./icons";
+import { CheckIcon, CopyIcon, TrashIcon } from "./icons";
 import { DragContext, SelectionContext, isSameSpot } from "@/lib/dragState";
 import { MEAL_LABELS, sumTotals } from "@/lib/macros";
 import { MEAL_COLORS } from "@/lib/colors";
@@ -20,6 +20,7 @@ interface MealSectionProps {
   onAddItem: (date: string, mealType: MealType) => void;
   /** Rows and the meal header can be dragged to another day/meal. */
   draggable?: boolean;
+  onDeleteMeal?: (logs: Log[]) => void;
   onCopyTo?: (payload: { kind: "log"; log: Log } | { kind: "meal"; date: string; mealType: MealType }) => void;
 }
 
@@ -36,6 +37,7 @@ export function MealSection({
   onAddItem,
   draggable = false,
   onCopyTo,
+  onDeleteMeal,
 }: MealSectionProps) {
   const totals = sumTotals(logs);
   const color = MEAL_COLORS[mealType];
@@ -99,6 +101,16 @@ export function MealSection({
             className="px-1.5 self-stretch text-gray-700 opacity-0 group-hover/head:opacity-100 focus:opacity-100 transition"
           >
             <CopyIcon className="w-3.5 h-3.5" />
+          </button>
+        )}
+        {onDeleteMeal && logs.length > 0 && (
+          <button
+            onClick={() => onDeleteMeal(logs)}
+            aria-label="Delete all items in this meal"
+            title="Delete all items in this meal"
+            className="px-1.5 self-stretch text-gray-700 hover:text-red-600 opacity-0 group-hover/head:opacity-100 focus:opacity-100 transition"
+          >
+            <TrashIcon className="w-3.5 h-3.5" />
           </button>
         )}
       </div>

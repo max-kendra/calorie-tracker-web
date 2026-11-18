@@ -216,9 +216,10 @@ function AddToPoolSearch() {
   );
 }
 
-function EntryCard({ entry, tinted = false, onDragStart, onDelete }: {
+function EntryCard({ entry, tinted = false, deleteLabel = "Remove from list", onDragStart, onDelete }: {
   entry: GroceryListEntry;
   tinted?: boolean;
+  deleteLabel?: string;
   onDragStart: (e: React.DragEvent, entry: GroceryListEntry) => void;
   onDelete: (entry: GroceryListEntry) => void;
 }) {
@@ -242,7 +243,7 @@ function EntryCard({ entry, tinted = false, onDragStart, onDelete }: {
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm text-gray-800 dark:text-gray-100 truncate">{entry.item_name}</span>
-        <button onClick={() => onDelete(entry)} className="text-gray-400 dark:text-gray-400 hover:text-red-500 text-sm shrink-0 px-1">
+        <button onClick={() => onDelete(entry)} aria-label={deleteLabel} title={deleteLabel} className="text-gray-400 dark:text-gray-400 hover:text-red-500 text-sm shrink-0 px-1">
           &times;
         </button>
       </div>
@@ -528,8 +529,9 @@ export function GroceryListPage() {
                           key={entry.id}
                           entry={entry}
                           tinted
+                          deleteLabel="Return to list"
                           onDragStart={handleDragStart}
-                          onDelete={(e) => deleteEntry.mutate(e.id)}
+                          onDelete={(e) => updateEntry.mutate({ entryId: e.id, tripId: null })}
                         />
                       ))}
                     </div>
