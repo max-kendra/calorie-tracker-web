@@ -29,6 +29,7 @@ interface ResultRow {
   id: number;
   name: string;
   kcalLabel: string;
+  imagePath: string | null;
   kind: "item" | "recipe";
   isMeal?: boolean;
 }
@@ -85,6 +86,7 @@ export function AddItemDialog({ date, mealType, onClose }: AddItemDialogProps) {
           id: item.item_id,
           name: item.brand ? `${item.name} (${item.brand})` : item.name,
           kcalLabel: item.kcal_100g ? `${Math.round(parseDecimal(item.kcal_100g))} Cal/100g` : "",
+          imagePath: item.image_path,
           kind: "item" as const,
         }))
     : [];
@@ -97,6 +99,7 @@ export function AddItemDialog({ date, mealType, onClose }: AddItemDialogProps) {
           id: recipe.recipe_id,
           name: recipe.name,
           kcalLabel: `${recipe.totals_per_serving.kcal} Cal/serving`,
+          imagePath: recipe.image_path,
           kind: "recipe" as const,
           isMeal: recipe.recipe_type === "meal",
         }))
@@ -260,9 +263,14 @@ export function AddItemDialog({ date, mealType, onClose }: AddItemDialogProps) {
                     <button
                       key={row.key}
                       onClick={() => handleSelectResult(row)}
-                      className="w-full text-left py-2 border-b border-gray-100 dark:border-gray-700 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700 rounded px-1 -mx-1 flex items-baseline justify-between gap-2"
+                      className="w-full text-left py-1.5 border-b border-gray-100 dark:border-gray-700 last:border-b-0 hover:bg-gray-50 dark:hover:bg-gray-700 rounded px-1 -mx-1 flex items-center gap-2"
                     >
-                      <span className="text-sm text-gray-800 dark:text-gray-100 truncate">{row.name}</span>
+                      {row.imagePath ? (
+                        <img src={`/${row.imagePath}`} alt="" className="w-11 h-11 rounded object-cover shrink-0" />
+                      ) : (
+                        <div className="w-11 h-11 rounded bg-gray-100 dark:bg-gray-700 shrink-0" />
+                      )}
+                      <span className="flex-1 min-w-0 text-sm text-gray-800 dark:text-gray-100 line-clamp-2 break-words">{row.name}</span>
                       {row.kcalLabel && <span className="text-xs text-gray-400 dark:text-gray-400 shrink-0">{row.kcalLabel}</span>}
                     </button>
                   ))

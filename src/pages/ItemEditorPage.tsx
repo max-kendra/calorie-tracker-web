@@ -1,8 +1,11 @@
 import { useState } from "react";
 import type { ItemType } from "@/api/types";
-import { useItemsList } from "@/api/hooks";
+import type { ItemDetail } from "@/api/types";
+import { useDeleteItem, useItemsList } from "@/api/hooks";
 import { parseDecimal } from "@/lib/format";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { ItemEditDialog } from "@/components/ItemEditDialog";
+import { TrashIcon } from "@/components/icons";
 
 type FilterChip = "all" | "product" | "ingredient";
 
@@ -24,6 +27,8 @@ export function ItemEditorPage() {
   const [showItemDialog, setShowItemDialog] = useState(false);
 
   const itemsQuery = useItemsList();
+  const deleteItem = useDeleteItem();
+  const [deletingItem, setDeletingItem] = useState<ItemDetail | null>(null);
 
   // Client-side, not a server search - the whole list is already
   // loaded for the type-filter chips above, so this is just one more
@@ -83,6 +88,7 @@ export function ItemEditorPage() {
               <th className="px-4 py-2 font-normal">Type</th>
               <th className="px-4 py-2 font-normal">Calories</th>
               <th className="px-4 py-2 font-normal">Stores</th>
+              <th className="w-10" />
             </tr>
           </thead>
           <tbody>
@@ -103,6 +109,20 @@ export function ItemEditorPage() {
                 <td className="px-4 py-2 text-gray-500 dark:text-gray-300">
                   {item.grocery_stores.length > 0 ? item.grocery_stores.map((s) => s.name).join(", ") : "-"}
                 </td>
+                <td className="px-2 py-2 text-right">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      deleteItem.reset();
+                      setDeletingItem(item);
+                    }}
+                    aria-label={`Delete ${item.name}`}
+                    title="Delete item"
+                    className="p-1 rounded text-gray-300 dark:text-gray-600 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10"
+                  >
+                    <TrashIcon />
+                  </button>
+                </td>
               </tr>
             ))}
           </tbody>
@@ -111,6 +131,19 @@ export function ItemEditorPage() {
       </div>
 
       {showItemDialog && <ItemEditDialog itemId={editingItemId} onClose={() => setShowItemDialog(false)} />}
+
+      {deletingItem && (
+        <ConfirmDialog
+          title="Delete item?"
+          message={`"${deletingItem.name}" and its serving sizes will be removed. Items that are still used in logs or recipes can't be deleted.`}
+          confirmLabel="Delete"
+          danger
+          isPending={deleteItem.isPending}
+          error={deleteItem.isError ? (deleteItem.error as Error).message.replace(/^\d+ [^:]*: /, "") : null}
+          onConfirm={() => deleteItem.mutate(deletingItem.item_id, { onSuccess: () => setDeletingItem(null) })}
+          onCancel={() => setDeletingItem(null)}
+        />
+      )}
     </div>
   );
 }

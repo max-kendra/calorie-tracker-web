@@ -189,6 +189,18 @@ export function useUpdateItem() {
   });
 }
 
+export function useDeleteItem() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (itemId: number) => api.delete<void>(`/items/${itemId}`),
+    onSuccess: (_data, itemId) => {
+      queryClient.invalidateQueries({ queryKey: ["items-list"] });
+      queryClient.invalidateQueries({ queryKey: ["item-search"] });
+      queryClient.removeQueries({ queryKey: ["item-detail", itemId] });
+    },
+  });
+}
+
 export function useCreateServingSize() {
   const queryClient = useQueryClient();
   return useMutation({

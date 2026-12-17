@@ -10,6 +10,11 @@ interface UsdaSearchPanelProps {
   initialQuery: string;
   onPick: (food: UsdaFood) => void;
   onBack: () => void;
+  /** Runs the first search straight away instead of waiting for a click,
+   * for callers where opening the panel was itself the deliberate
+   * request to search (e.g. pressing Enter in a name field). */
+  autoSearch?: boolean;
+  backLabel?: string;
 }
 
 function formatGrams(value: string | null | undefined): string | null {
@@ -54,10 +59,12 @@ function MacroSummary({ food }: { food: UsdaFood }) {
  * you type, and never when just switching between the two kinds. The
  * default API key is shared and capped at 30 requests/hour, so every
  * request has to be something the person deliberately asked for. */
-export function UsdaSearchPanel({ initialQuery, onPick, onBack }: UsdaSearchPanelProps) {
+export function UsdaSearchPanel({ initialQuery, onPick, onBack, autoSearch = false, backLabel = "Back to my items" }: UsdaSearchPanelProps) {
   const [queryInput, setQueryInput] = useState(initialQuery);
   const [kind, setKind] = useState<UsdaSearchKind>("whole");
-  const [submitted, setSubmitted] = useState<{ query: string; kind: UsdaSearchKind } | null>(null);
+  const [submitted, setSubmitted] = useState<{ query: string; kind: UsdaSearchKind } | null>(() =>
+    autoSearch && initialQuery.trim() ? { query: initialQuery.trim(), kind: "whole" } : null,
+  );
 
   const searchQuery = useUsdaSearch(submitted?.query ?? null, submitted?.kind ?? "whole");
 
@@ -79,7 +86,7 @@ export function UsdaSearchPanel({ initialQuery, onPick, onBack }: UsdaSearchPane
       <div className="flex items-center justify-between mb-2">
         <div className="text-xs text-gray-400 dark:text-gray-400 uppercase tracking-wide">USDA FoodData Central</div>
         <button onClick={onBack} className="text-xs text-blue-600 dark:text-blue-400 hover:underline">
-          Back to my items
+          {backLabel}
         </button>
       </div>
 

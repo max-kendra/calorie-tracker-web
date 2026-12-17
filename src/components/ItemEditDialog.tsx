@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import type { ItemDetail, ItemType } from "@/api/types";
-import type { ItemFormPrefill } from "@/lib/itemPrefill";
+import type { ItemDetail, ItemType, UsdaFood } from "@/api/types";
+import { usdaFoodToPrefill, type ItemFormPrefill } from "@/lib/itemPrefill";
 import {
   useCreateGroceryStore,
   useCreateItem,
@@ -15,6 +15,7 @@ import {
 } from "@/api/hooks";
 import { useEscapeToClose } from "@/lib/useEscapeToClose";
 import { DialogShell, type DialogSection } from "./DialogShell";
+import { UsdaSearchPanel } from "./UsdaSearchPanel";
 import { usePasteImage } from "@/lib/usePasteImage";
 import { cleanDecimalString } from "@/lib/format";
 
@@ -79,6 +80,12 @@ export function ItemEditDialog({ itemId, onClose, prefill, onCreated, stacked }:
   const [createdItemId, setCreatedItemId] = useState<number | null>(null);
   const effectiveItemId = createdItemId ?? itemId;
 
+  // USDA lookup from the name field of a new item. The search itself only
+  // runs on an explicit click/Enter (shared, rate-limited API key).
+  const canSearchUsda = isCreating && createdItemId == null;
+  const [showUsdaSearch, setShowUsdaSearch] = useState(false);
+  const [importedFromUsda, setImportedFromUsda] = useState(prefill?.origin === "usda_import");
+
   const [name, setName] = useState(prefill?.name ?? "");
   const [brand, setBrand] = useState(prefill?.brand ?? "");
   const [barcode, setBarcode] = useState("");
@@ -142,11 +149,29 @@ export function ItemEditDialog({ itemId, onClose, prefill, onCreated, stacked }:
     };
   }
 
+  function applyUsdaFood(food: UsdaFood) {
+    const picked = usdaFoodToPrefill(food);
+    setName(picked.name ?? "");
+    if (picked.brand) setBrand(picked.brand);
+    setType(picked.type ?? "ingredient");
+    setKcal100g(picked.kcal100g ?? "");
+    setProtein100g(picked.protein100g ?? "");
+    setCarbs100g(picked.carbs100g ?? "");
+    setFat100g(picked.fat100g ?? "");
+    setFiber100g(picked.fiber100g ?? "");
+    setSugar100g(picked.sugar100g ?? "");
+    setSaturatedFat100g(picked.saturatedFat100g ?? "");
+    setSodiumMg100g(picked.sodiumMg100g ?? "");
+    setImportedFromUsda(true);
+    setShowUsdaSearch(false);
+    setSection("basics");
+  }
+
   function handleSave() {
     if (!name.trim()) return;
     if (isCreating && createdItemId == null) {
       createItem.mutate(
-        { ...buildPayload(), ...(prefill?.origin ? { origin: prefill.origin } : {}) },
+        { ...buildPayload(), ...(importedFromUsda ? { origin: "usda_import" } : {}) },
         {
           onSuccess: (created) => {
             if (onCreated) onCreated(created);
@@ -269,13 +294,25 @@ export function ItemEditDialog({ itemId, onClose, prefill, onCreated, stacked }:
       stacked={stacked}
       sections={ITEM_SECTIONS}
       activeSection={section}
-      onSectionChange={(id) => setSection(id as ItemSectionId)}
+      onSectionChange={(id) => {
+        setShowUsdaSearch(false);
+        setSection(id as ItemSectionId);
+      }}
       footer={footer}
       onPaste={handlePastePhoto}
     >
-      {section === "basics" && (
+      {showUsdaSearch && (
+        <UsdaSearchPanel
+          initialQuery={name.trim()}
+          autoSearch
+          backLabel="Back to item form"
+          onPick={applyUsdaFood}
+          onBack={() => setShowUsdaSearch(false)}
+        />
+      )}
+      {!showUsdaSearch && section === "basics" && (
         <>
-            {isCreating && prefill?.origin === "usda_import" && (
+            {isCreating && importedFromUsda && (
               <div className="text-xs text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/20 rounded-lg px-3 py-2">
                 Imported from USDA FoodData Central - please review the name and values before saving. A blank
                 field means USDA didn't report it.
@@ -301,7 +338,30 @@ export function ItemEditDialog({ itemId, onClose, prefill, onCreated, stacked }:
 
             <div>
               <label className={labelClass}>Name</label>
-              <input value={name} onChange={(e) => setName(e.target.value)} className={inputClass} />
+              <div className="flex gap-2">
+                <input
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && canSearchUsda && name.trim()) setShowUsdaSearch(true);
+                  }}
+                  className={`flex-1 ${inputClass}`}
+                />
+                {canSearchUsda && (
+                  <button
+                    onClick={() => setShowUsdaSearch(true)}
+                    disabled={!name.trim()}
+                    className="px-3 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-sm hover:bg-gray-200 dark:hover:bg-gray-600 disabled:opacity-40 whitespace-nowrap"
+                  >
+                    Search USDA
+                  </button>
+                )}
+              </div>
+              {canSearchUsda && !importedFromUsda && (
+                <div className="text-xs text-gray-400 dark:text-gray-400 mt-1">
+                  Fruit, veg, and other whole foods: type a name and press Enter to look it up in USDA FoodData Central.
+                </div>
+              )}
             </div>
 
             <div>
@@ -356,7 +416,7 @@ export function ItemEditDialog({ itemId, onClose, prefill, onCreated, stacked }:
 
         </>
       )}
-      {section === "nutrition" && (
+      {!showUsdaSearch && section === "nutrition" && (
         <>
             <div className="flex items-center justify-between pt-1">
               <div className="text-xs text-gray-400 dark:text-gray-400 uppercase tracking-wide">Macros, per 100g</div>
@@ -416,7 +476,7 @@ export function ItemEditDialog({ itemId, onClose, prefill, onCreated, stacked }:
 
         </>
       )}
-      {section === "servings" && (
+      {!showUsdaSearch && section === "servings" && (
         <>
             {effectiveItemId != null ? (
               <>
@@ -445,7 +505,7 @@ export function ItemEditDialog({ itemId, onClose, prefill, onCreated, stacked }:
                     value={newServingName}
                     onChange={(e) => setNewServingName(e.target.value)}
                     placeholder="e.g. 1 slice"
-                    className={`flex-1 ${inputClass}`}
+                    className={`${inputClass} !w-auto min-w-0 flex-1`}
                   />
                   <input
                     type="number"
@@ -453,7 +513,7 @@ export function ItemEditDialog({ itemId, onClose, prefill, onCreated, stacked }:
                     value={newServingWeightG}
                     onChange={(e) => setNewServingWeightG(e.target.value)}
                     placeholder="Grams"
-                    className={`w-24 ${inputClass}`}
+                    className={`${inputClass} !w-20 shrink-0`}
                   />
                   <button
                     onClick={handleAddServing}
@@ -471,7 +531,7 @@ export function ItemEditDialog({ itemId, onClose, prefill, onCreated, stacked }:
             )}
         </>
       )}
-      {section === "stores" && (
+      {!showUsdaSearch && section === "stores" && (
         <>
             <div className="text-xs text-gray-400 dark:text-gray-400 uppercase tracking-wide pt-2">Grocery stores</div>
             <div className="space-y-1">
